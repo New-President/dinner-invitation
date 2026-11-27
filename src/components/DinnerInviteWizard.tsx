@@ -19,11 +19,17 @@ import {
   type RestaurantId,
 } from '@/lib/restaurants';
 import { DINNER_SCHEDULE, buildHostGoogleCalendarUrl } from '@/lib/calendar';
-import { commentForHost } from '@/lib/email-template';
+import { RECIPIENT_EMAIL, commentForHost } from '@/lib/email-template';
 import { restaurantsForDisplay } from '@/lib/catalog';
 
 /** Upper bound for the in-browser relay fallback so "Sending…" can't hang. */
 const CLIENT_RELAY_TIMEOUT_MS = 8000;
+/** Delivery results that mean the email really left; anything else was not sent. */
+const DELIVERED_STATUSES: ReadonlySet<string> = new Set([
+  'gmail-smtp',
+  'resend-api',
+  'formsubmit-relay',
+]);
 import { MINI_STAGE_CLEARANCE_PX } from '@/lib/mini-companion';
 import { SingaporeMap } from './SingaporeMap';
 import { GoogleMapsRestaurantCard } from './GoogleMapsRestaurantCard';
@@ -288,13 +294,9 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
       }
 
       const timestamp = data.timestampSGT ?? 'Confirmed';
-      let finalDelivery = data.delivery ?? 'sent';
+      let finalDelivery = data.delivery ?? 'unknown';
 
-      if (
-        finalDelivery !== 'gmail-smtp' &&
-        finalDelivery !== 'resend-api' &&
-        finalDelivery !== 'formsubmit-relay'
-      ) {
+      if (!DELIVERED_STATUSES.has(finalDelivery)) {
         try {
           const regionMeta = REGIONS[region];
           const clientRelayRes = await fetch(
@@ -335,7 +337,8 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
             finalDelivery = 'formsubmit-relay';
           }
         } catch {
-          // Proceed to confirmation screen even if client relay is blocked by an ad-blocker
+          // Blocked (e.g. by an ad-blocker) or timed out; the confirmation
+          // screen then asks the guest to email the pick themselves.
         }
       }
 
@@ -655,6 +658,17 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
               timestampSGT,
             } = wizardState;
             const regionMeta = REGIONS[region];
+            const wasDelivered = DELIVERED_STATUSES.has(deliveryStatus);
+            // Opens the guest's own mail app, so no ad-blocker can stop it.
+            const manualEmailSubject = `Dinner pick: ${restaurant.name} (${regionMeta.name})`;
+            const manualEmailBody = [
+              `From: ${confirmedName}`,
+              `Restaurant: ${restaurant.name}`,
+              `Address: ${restaurant.address}`,
+              `When: ${DINNER_SCHEDULE.dateLabel} · ${DINNER_SCHEDULE.timeLabel}`,
+              `Message: ${commentForHost(comment)}`,
+            ].join('\n');
+            const manualEmailHref = `mailto:${RECIPIENT_EMAIL}?subject=${encodeURIComponent(manualEmailSubject)}&body=${encodeURIComponent(manualEmailBody)}`;
 
             return (
               <section
@@ -676,7 +690,9 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
                       Awesome, Dinner is Set! 🎉
                     </h1>
                     <p className="mt-1 text-xs sm:text-sm text-rose-100 max-w-xl mx-auto">
-                      Thank you! Your restaurant pick and message have been sent to{' '}
+                      {wasDelivered
+                        ? 'Thank you! Your restaurant pick and message have been sent to '
+                        : 'Almost there! Your pick could not be sent automatically to '}
                       <span className="font-bold text-white">Yong Zi Ren</span>.
                     </p>
                   </div>
@@ -708,13 +724,29 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
                   <div className="p-3.5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-stretch flex-1">
                     {/* Left Half (50%): Confirmed Dinner & Message Details */}
                     <div className="flex flex-col justify-between space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-950/60 border border-emerald-400/30 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-emerald-200">
-                        <span className="inline-flex items-center gap-2 font-bold">
-                          <MailCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                          Sent to Yong Zi Ren
-                        </span>
-                        <span className="text-emerald-300 font-medium">{timestampSGT}</span>
-                      </div>
+                      {wasDelivered ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-950/60 border border-emerald-400/30 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-emerald-200">
+                          <span className="inline-flex items-center gap-2 font-bold">
+                            <MailCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                            Sent to Yong Zi Ren
+                          </span>
+                          <span className="text-emerald-300 font-medium">{timestampSGT}</span>
+                        </div>
+                      ) : (
+                        <div
+                          role="alert"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-950/60 border border-amber-400/45 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-amber-200"
+                        >
+                          <span className="font-bold">⚠️ Not sent yet</span>
+                          <a
+                            href={manualEmailHref}
+                            className="btn-primary btn-sm inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs"
+                          >
+                            <Send className="w-3.5 h-3.5 shrink-0" />
+                            Email it to Yong Zi Ren
+                          </a>
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-1 grid-rows-[auto_minmax(240px,1fr)] lg:grid-cols-[1.22fr_0.78fr] lg:grid-rows-1 gap-4 rounded-3xl bg-[var(--surface-deep)] text-white p-4 sm:p-5 border border-white/10 flex-1">
                         <div className="flex flex-col gap-3">

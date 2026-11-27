@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { REGIONS } from '@/lib/restaurants';
@@ -19,32 +17,6 @@ import {
 const DELIVERY_TIMEOUT_MS = 8000;
 /** Gmail app passwords are always 16 letters (Google shows them in groups of 4). */
 const GMAIL_APP_PASSWORD_LENGTH = 16;
-
-function readEnvVarsFromDisk(): Record<string, string> {
-  const result: Record<string, string> = {};
-  const candidates = ['.env.example', '.env', '.env.local'];
-  for (const filename of candidates) {
-    try {
-      const fullPath = path.join(process.cwd(), filename);
-      if (!fs.existsSync(fullPath)) continue;
-      const content = fs.readFileSync(fullPath, 'utf8');
-      for (const rawLine of content.split(/\r?\n/)) {
-        const line = rawLine.trim();
-        if (!line || line.startsWith('#')) continue;
-        const eqIdx = line.indexOf('=');
-        if (eqIdx === -1) continue;
-        const key = line.slice(0, eqIdx).trim();
-        const val = line.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
-        if (key && val) {
-          result[key] = val;
-        }
-      }
-    } catch {
-      // Ignore file read errors in serverless environments
-    }
-  }
-  return result;
-}
 
 export async function POST(request: Request): Promise<NextResponse> {
   let rawBody: unknown;
@@ -85,22 +57,9 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const { subject, text, html } = buildInvitationEmailContent(submission, timestampSGT);
 
-  const diskEnv = readEnvVarsFromDisk();
-  const rawGmailPassword = (
-    process.env.GMAIL_APP_PASSWORD?.trim() ||
-    diskEnv.GMAIL_APP_PASSWORD ||
-    ''
-  ).trim();
-  const gmailUser = (
-    process.env.GMAIL_USER?.trim() ||
-    diskEnv.GMAIL_USER ||
-    RECIPIENT_EMAIL
-  ).trim();
-  const resendApiKey = (
-    process.env.RESEND_API_KEY?.trim() ||
-    diskEnv.RESEND_API_KEY ||
-    ''
-  ).trim();
+  const rawGmailPassword = process.env.GMAIL_APP_PASSWORD?.trim() || '';
+  const gmailUser = process.env.GMAIL_USER?.trim() || RECIPIENT_EMAIL;
+  const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
 
   let smtpErrorDetail: string | null = null;
 

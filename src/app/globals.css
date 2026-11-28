@@ -142,7 +142,8 @@ body {
   font-family: var(--font-body);
   min-height: 100dvh;
   width: 100%;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden creates a scroll container and breaks position: sticky. */
+  overflow-x: clip;
 }
 
 .visually-hidden {
@@ -1174,3 +1175,54 @@ html:active-view-transition-type(backward)::view-transition-new(root) {
   transform-box: fill-box;
   transform-origin: center;
 }
+
+/* ---- Storyboard & Scene Carousel ---- */
+
+.storyboard-carousel {
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 191, 36, 0.45) rgba(255, 255, 255, 0.06);
+}
+
+.storyboard-carousel > button {
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .storyboard-carousel {
+    scroll-behavior: smooth;
+  }
+
+  @keyframes storyboard-enter-right {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes storyboard-enter-left {
+    from {
+      opacity: 0;
+      transform: translateX(-28px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .storyboard-panel-forward {
+    animation: storyboard-enter-right 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .storyboard-panel-backward {
+    animation: storyboard-enter-left 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+

@@ -3,13 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  ExternalLink,
   Loader2,
-  MailCheck,
   MapPin,
   MessageSquare,
   Send,
-  UtensilsCrossed,
 } from 'lucide-react';
 import {
   REGIONS,
@@ -21,6 +18,11 @@ import {
 import { DINNER_SCHEDULE, buildHostGoogleCalendarUrl } from '@/lib/calendar';
 import { RECIPIENT_EMAIL, commentForHost } from '@/lib/email-template';
 import { restaurantsForDisplay } from '@/lib/catalog';
+import {
+  STORYBOARD_SCENES,
+  type StorySceneContext,
+} from '@/lib/storyboard';
+import { EndingStoryboard } from './EndingStoryboard';
 
 /** Upper bound for the in-browser relay fallback so "Sending…" can't hang. */
 const CLIENT_RELAY_TIMEOUT_MS = 8000;
@@ -33,9 +35,7 @@ const DELIVERED_STATUSES: ReadonlySet<string> = new Set([
 import { MINI_STAGE_CLEARANCE_PX } from '@/lib/mini-companion';
 import { SingaporeMap } from './SingaporeMap';
 import { GoogleMapsRestaurantCard } from './GoogleMapsRestaurantCard';
-import { AddToCalendarMenu } from './AddToCalendarMenu';
 import { MiniCompanion } from './MiniCompanion';
-import { CheerFatCat } from './CheerFatCat';
 
 /** Scrollable steps leave room at the bottom for Mini and the dinner table. */
 const STAGE_CLEARANCE_STYLE: React.CSSProperties = {
@@ -152,6 +152,7 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [showCutePopup, setShowCutePopup] = useState<boolean>(true);
+  const [storySceneIndex, setStorySceneIndex] = useState<number>(0);
 
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const commentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -167,7 +168,12 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
 
   useEffect(() => {
     if (wizardState.kind !== 'thank-you') return;
+    setStorySceneIndex(0);
     setShowCutePopup(true);
+  }, [wizardState.kind]);
+
+  useEffect(() => {
+    if (wizardState.kind !== 'thank-you' || storySceneIndex !== 0) return;
 
     const catEl = document.getElementById('cute-cat-section');
     let observer: IntersectionObserver | null = null;
@@ -186,7 +192,7 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
     return () => {
       observer?.disconnect();
     };
-  }, [wizardState.kind]);
+  }, [wizardState.kind, storySceneIndex]);
 
   const resolveRestaurantForRegion = (region: RegionId): Restaurant => {
     const list = regionList(region);
@@ -363,7 +369,7 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
   };
 
   return (
-    <main className="min-h-dvh w-full bg-[var(--page-bg)] text-white overflow-x-hidden">
+    <main className="min-h-dvh w-full bg-[var(--page-bg)] text-white overflow-x-clip">
       {(() => {
         switch (wizardState.kind) {
           case 'region': {
@@ -654,12 +660,10 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
               comment,
               guestName: confirmedName,
               deliveryStatus,
-              smtpWarning,
               timestampSGT,
             } = wizardState;
             const regionMeta = REGIONS[region];
             const wasDelivered = DELIVERED_STATUSES.has(deliveryStatus);
-            // Opens the guest's own mail app, so no ad-blocker can stop it.
             const manualEmailSubject = `Dinner pick: ${restaurant.name} (${regionMeta.name})`;
             const manualEmailBody = [
               `From: ${confirmedName}`,
@@ -670,177 +674,26 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
             ].join('\n');
             const manualEmailHref = `mailto:${RECIPIENT_EMAIL}?subject=${encodeURIComponent(manualEmailSubject)}&body=${encodeURIComponent(manualEmailBody)}`;
 
+            const sceneContext: StorySceneContext = {
+              region,
+              regionMeta,
+              restaurant,
+              comment,
+              confirmedName,
+              wasDelivered,
+              timestampSGT,
+              manualEmailHref,
+            };
+
             return (
-              <section
-                aria-labelledby="thank-you-heading"
-                style={STAGE_CLEARANCE_STYLE}
-                className="min-h-dvh w-full overflow-x-hidden bg-gradient-to-br from-[var(--page-from)] via-[var(--page-via)] to-[var(--page-to)] p-2.5 sm:p-5 flex items-center justify-center"
-              >
-                <div
-                  style={{ maxWidth: '1400px' }}
-                  className="w-full rounded-[24px] sm:rounded-[32px] bg-[var(--surface-card)] border-2 border-rose-400/40 shadow-[0_24px_60px_var(--glow)] overflow-hidden flex flex-col"
-                >
-                  <div className="relative bg-gradient-to-br from-rose-600 via-pink-600 to-purple-700 px-4 sm:px-6 py-3.5 sm:py-4 text-center text-white overflow-hidden shrink-0">
-                    <h1
-                      id="thank-you-heading"
-                      ref={stepHeadingRef}
-                      tabIndex={-1}
-                      className="text-xl sm:text-4xl font-extrabold tracking-tight focus:outline-none"
-                    >
-                      Awesome, Dinner is Set! 🎉
-                    </h1>
-                    <p className="mt-1 text-xs sm:text-sm text-rose-100 max-w-xl mx-auto">
-                      {wasDelivered
-                        ? 'Thank you! Your restaurant pick and message have been sent to '
-                        : 'Almost there! Your pick could not be sent automatically to '}
-                      <span className="font-bold text-white">Yong Zi Ren</span>.
-                    </p>
-                  </div>
-
-                  {/* Mobile-Only Floating Pop-Up Toast at Bottom of Screen */}
-                  {showCutePopup && (
-                    <div
-                      style={{ bottom: MINI_STAGE_CLEARANCE_PX + 40 }}
-                      className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 pointer-events-auto motion-safe:animate-bounce"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCutePopup(false);
-                          document
-                            .getElementById('cute-cat-section')
-                            ?.scrollIntoView({ behavior: 'smooth' });
-                        }}
-                        className="rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#231728] px-4 py-2 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.75)] border-2 border-white inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
-                      >
-                        <span>🐾 Psst… something cute lies below!</span>
-                        <span className="rounded-full bg-[#231728] text-amber-300 px-2 py-0.5 text-[10px] font-black shrink-0">
-                          Tap ↓
-                        </span>
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="p-3.5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-stretch flex-1">
-                    {/* Left Half (50%): Confirmed Dinner & Message Details */}
-                    <div className="flex flex-col justify-between space-y-4">
-                      {wasDelivered ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-950/60 border border-emerald-400/30 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-emerald-200">
-                          <span className="inline-flex items-center gap-2 font-bold">
-                            <MailCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                            Sent to Yong Zi Ren
-                          </span>
-                          <span className="text-emerald-300 font-medium">{timestampSGT}</span>
-                        </div>
-                      ) : (
-                        <div
-                          role="alert"
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-950/60 border border-amber-400/45 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-amber-200"
-                        >
-                          <span className="font-bold">⚠️ Not sent yet</span>
-                          <a
-                            href={manualEmailHref}
-                            className="btn-primary btn-sm inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs"
-                          >
-                            <Send className="w-3.5 h-3.5 shrink-0" />
-                            Email it to Yong Zi Ren
-                          </a>
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-1 grid-rows-[auto_minmax(240px,1fr)] lg:grid-cols-[1.22fr_0.78fr] lg:grid-rows-1 gap-4 rounded-3xl bg-[var(--surface-deep)] text-white p-4 sm:p-5 border border-white/10 flex-1">
-                        <div className="flex flex-col gap-3">
-                          <div>
-                            <span className="inline-block rounded-full bg-rose-500 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
-                              {regionMeta.name} ({region.toUpperCase()})
-                            </span>
-                            <h2 className="mt-2 text-xl sm:text-3xl font-extrabold text-white leading-tight">
-                              {restaurant.name}{' '}
-                              {restaurant.chineseName && (
-                                <span className="font-normal text-rose-200">
-                                  {restaurant.chineseName}
-                                </span>
-                              )}
-                            </h2>
-                            <p className="text-xs sm:text-sm text-amber-300 font-semibold mt-1">
-                              ★ {restaurant.rating} ({restaurant.reviewCount} reviews) ·{' '}
-                              {restaurant.priceRange} · {restaurant.cuisine}
-                            </p>
-                          </div>
-
-                          <div className="space-y-1.5 pt-3 border-t border-white/10 text-xs sm:text-sm text-rose-100">
-                            <div>
-                              <strong>🗓️ When:</strong> {DINNER_SCHEDULE.dateLabel} ·{' '}
-                              {DINNER_SCHEDULE.timeLabel}
-                            </div>
-                            <div>
-                              <strong>📍 Address:</strong> {restaurant.address}
-                            </div>
-                            <div>
-                              <strong>🕒 Hours:</strong> {restaurant.hours}
-                            </div>
-                            <div>
-                              <strong>📞 Phone:</strong> {restaurant.phone}
-                            </div>
-                            <div className="pt-2 flex flex-nowrap items-stretch gap-1.5 sm:gap-2">
-                              <a
-                                href={restaurant.directionsUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn-primary btn-sm inline-flex min-w-0 flex-1 sm:flex-none items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-xs leading-4 whitespace-nowrap"
-                              >
-                                <span className="truncate">Open in Google Maps</span>
-                                <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                              </a>
-
-                              <AddToCalendarMenu
-                                restaurant={restaurant}
-                                comment={comment}
-                                guestName={confirmedName}
-                                className="w-full min-w-0 flex-1 sm:w-auto sm:flex-none"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl overflow-hidden border border-white/15 min-h-[240px] h-full bg-black">
-                          <iframe
-                            title={`Confirmed Dinner Location: ${restaurant.name}`}
-                            src={restaurant.mapEmbedUrl}
-                            width="100%"
-                            height="100%"
-                            loading="lazy"
-                            allowFullScreen
-                            referrerPolicy="no-referrer-when-downgrade"
-                            className="w-full h-full min-h-[240px] border-0 pointer-events-auto"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="rounded-2xl bg-white/5 border border-rose-400/25 p-4 sm:p-5 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-rose-300">
-                          <span className="flex items-center gap-1.5">
-                            <UtensilsCrossed className="w-3.5 h-3.5" /> Your Message for Yong Zi Ren
-                          </span>
-                          <span>From: {confirmedName}</span>
-                        </div>
-                        {comment.trim().length > 0 ? (
-                          <blockquote className="text-base sm:text-xl font-semibold text-white italic">
-                            “{comment}”
-                          </blockquote>
-                        ) : (
-                          <p className="text-sm sm:text-base text-rose-200/70 italic">
-                            No message this time, just the dinner pick 😊
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Right half: squishy mochi calico cat cheering for the exam */}
-                    <CheerFatCat restaurantName={restaurant.name} />
-                  </div>
-                </div>
-              </section>
+              <EndingStoryboard
+                context={sceneContext}
+                sceneIndex={storySceneIndex}
+                onSelectScene={setStorySceneIndex}
+                headingRef={stepHeadingRef}
+                showCutePopup={showCutePopup}
+                onDismissCutePopup={() => setShowCutePopup(false)}
+              />
             );
           }
 
@@ -850,7 +703,15 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
           }
         }
       })()}
-      <MiniCompanion step={wizardState.kind} guestName={guestName} />
+      {(() => {
+        const showMiniCompanion =
+          wizardState.kind !== 'thank-you' ||
+          (STORYBOARD_SCENES[storySceneIndex] ?? STORYBOARD_SCENES[0]).stage.mode === 'dinner-table';
+
+        return showMiniCompanion ? (
+          <MiniCompanion step={wizardState.kind} guestName={guestName} />
+        ) : null;
+      })()}
     </main>
   );
 }

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   DRAG_ACTIVATION_PX,
+  computeGuestSeat,
   createSeatedGuest,
   grabGuest,
   moveGuest,
@@ -157,9 +158,10 @@ function sameViewport(a: CompanionViewport | null, b: CompanionViewport): boolea
   return !!a && a.width === b.width && a.height === b.height && a.floor === b.floor;
 }
 
-function dinnerChatIndex(phase: CompanionPhase): number {
+function dinnerChatIndex(phase: CompanionPhase, totalLines: number = DINNER_CHAT.length): number {
+  if (totalLines <= 0) return -1;
   return phase.kind === 'seated-eating'
-    ? Math.floor(phase.biteTick / DINNER_LINE_MS) % DINNER_CHAT.length
+    ? Math.floor(phase.biteTick / DINNER_LINE_MS) % totalLines
     : -1;
 }
 
@@ -351,7 +353,7 @@ function isVisuallyDifferent(a: CompanionState, b: CompanionState): boolean {
 /* Component                                                           */
 /* ------------------------------------------------------------------ */
 
-interface MiniCompanionProps {
+export interface MiniCompanionProps {
   readonly step: WizardStepKind;
   /** Name typed into the form; the dinner guest is labelled with it (falls back to "Guest"). */
   readonly guestName?: string;
@@ -474,7 +476,7 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
       const current = stateRef.current;
       const vp = viewportRef.current;
       if (current && vp && !document.hidden) {
-        commit(stepCompanionTick(current, dt, vp));
+        commit(stepCompanionTick(current, dt, vp, Math.random));
       }
       const currentGuest = guestRef.current;
       if (currentGuest && vp && !document.hidden) {
@@ -657,10 +659,13 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
     state.phase.kind === 'dragging' ? Math.max(-16, Math.min(16, state.phase.vx / 45)) : 0;
   const zone = describeHorizontalZone(state.x, viewport.width);
 
-  const chatIndex = dinnerChatIndex(state.phase);
+  const chatIndex = dinnerChatIndex(state.phase, DINNER_CHAT.length);
   const chat = chatIndex >= 0 ? DINNER_CHAT[chatIndex] : null;
 
-  const guestAway = state.step === 'thank-you' && !!guest && guest.phase.kind !== 'seated';
+  const guestAway =
+    state.step === 'thank-you' &&
+    !!guest &&
+    guest.phase.kind !== 'seated';
   const resolvedGuestName = guestName?.trim() || 'Guest';
 
   let miniBubble: string | null = pokeLine;
@@ -670,12 +675,13 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
     else if (state.phase.kind === 'landed') miniBubble = 'Oof… I’m okay';
     else if (guestAway && guest?.phase.kind === 'held') miniBubble = 'Hey, careful with her! 😂';
     else if (guestAway) miniBubble = 'Come back, the food’s getting cold! 🥢';
-    else if (state.phase.kind === 'walking-to-table') miniBubble = 'Phew, dinner’s on! 😮‍💨';
-    else if (chat?.speaker === 'mini') miniBubble = chat.line;
+    else if (state.phase.kind === 'walking-to-table') {
+      miniBubble = 'Phew, dinner’s on! 😮‍💨';
+    } else if (chat?.speaker === 'mini') miniBubble = chat.line;
     else if (state.phase.kind === 'roaming-anxious' && state.step !== 'thank-you') miniBubble = ambientLine;
   }
   let guestBubble: string | null = guestPokeLine;
-  if (!guestBubble && guestAway && guest) {
+  if (!guestBubble && guest && guest.phase.kind !== 'seated') {
     if (guest.phase.kind === 'held') guestBubble = 'Eek! Put me down! 😳';
     else if (guest.phase.kind === 'falling') guestBubble = 'Whoaaa!';
     else if (guest.phase.kind === 'landed') guestBubble = 'Oof! I’m okay 😅';
@@ -708,6 +714,9 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
     };
   }
 
+  const showGuestSpriteInButton = guestAway;
+  const showGuestBubbleAboveButton = guestAway && !!guestBubble;
+
   return (
     <div className="mini-stage fixed inset-0 z-40 pointer-events-none">
       {state.step === 'thank-you' && (
@@ -737,7 +746,7 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
           data-guest-phase={guest.phase.kind}
           {...guestHandlers}
         >
-          {guestAway && guestBubble && (
+          {showGuestBubbleAboveButton && guestBubble && (
             <ChatBubble
               key={guestBubble}
               name={resolvedGuestName}
@@ -753,7 +762,7 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
               tailOffset={MINI_WIDTH / 2}
             />
           )}
-          {guestAway && (
+          {showGuestSpriteInButton && (
             <span
               className="block h-full w-full"
               style={{
@@ -976,7 +985,72 @@ const EYE_Y = 30;
 /* Mini sprite                                                         */
 /* ------------------------------------------------------------------ */
 
-type MiniPose = 'walk' | 'peek' | 'watch' | 'fidget' | 'dangle' | 'fall' | 'land' | 'seated';
+export type MiniPose = 'walk' | 'stand' | 'peek' | 'watch' | 'fidget' | 'dangle' | 'fall' | 'land' | 'seated';
+export type StoryMiniExpression = MiniExpression;
+export type StoryMiniPose = MiniPose;
+
+export interface MiniCharacterSvgProps {
+  readonly expression?: MiniExpression;
+  readonly pose?: MiniPose;
+  readonly facing?: 'left' | 'right';
+  readonly width?: number;
+  readonly height?: number;
+  readonly className?: string;
+}
+
+export function MiniCharacterSvg({
+  expression = 'happy-walk',
+  pose = 'walk',
+  facing = 'right',
+  width = MINI_WIDTH,
+  height = MINI_HEIGHT,
+  className,
+}: MiniCharacterSvgProps) {
+  return (
+    <MiniSprite
+      expression={expression}
+      pose={pose}
+      facing={facing}
+      nervous="worried"
+      width={width}
+      height={height}
+      className={className}
+    />
+  );
+}
+
+export interface GuestCharacterSvgProps {
+  readonly pose?: MiniPose;
+  readonly facing?: 'left' | 'right';
+  readonly width?: number;
+  readonly height?: number;
+  readonly className?: string;
+}
+
+export function GuestCharacterSvg({
+  pose = 'walk',
+  facing = 'left',
+  width = MINI_WIDTH,
+  height = MINI_HEIGHT,
+  className,
+}: GuestCharacterSvgProps) {
+  return (
+    <svg
+      viewBox={`0 0 ${SPRITE_W} ${SPRITE_H}`}
+      width={width}
+      height={height}
+      aria-hidden="true"
+      className={className ?? 'block overflow-visible'}
+    >
+      {pose !== 'seated' && pose !== 'dangle' && pose !== 'fall' && (
+        <ellipse cx="38" cy="90" rx="17" ry="2.6" fill="rgba(0,0,0,0.35)" />
+      )}
+      <g transform={facing === 'left' ? `translate(${SPRITE_W} 0) scale(-1 1)` : undefined}>
+        <GuestSprite pose={pose} />
+      </g>
+    </svg>
+  );
+}
 
 /** Nervous faces Mini cycles through on steps 1 to 3. */
 type NervousFace = 'worried' | 'glance-away' | 'lip-bite' | 'nervous-laugh';
@@ -1022,9 +1096,20 @@ interface MiniSpriteProps {
   readonly pose: MiniPose;
   readonly facing: 'left' | 'right';
   readonly nervous: NervousFace;
+  readonly width?: number;
+  readonly height?: number;
+  readonly className?: string;
 }
 
-function MiniSprite({ expression, pose, facing, nervous }: MiniSpriteProps) {
+function MiniSprite({
+  expression,
+  pose,
+  facing,
+  nervous,
+  width = MINI_WIDTH,
+  height = MINI_HEIGHT,
+  className = 'block overflow-visible',
+}: MiniSpriteProps) {
   const seated = pose === 'seated';
   const isMoving = pose === 'walk';
   const anxious = isAnxious(expression);
@@ -1035,10 +1120,10 @@ function MiniSprite({ expression, pose, facing, nervous }: MiniSpriteProps) {
   return (
     <svg
       viewBox={`0 0 ${SPRITE_W} ${SPRITE_H}`}
-      width={MINI_WIDTH}
-      height={MINI_HEIGHT}
+      width={width}
+      height={height}
       aria-hidden="true"
-      className="block overflow-visible"
+      className={className}
     >
       {!seated && pose !== 'dangle' && pose !== 'fall' && (
         <ellipse cx="38" cy="90" rx="17" ry="2.6" fill="rgba(0,0,0,0.4)" />

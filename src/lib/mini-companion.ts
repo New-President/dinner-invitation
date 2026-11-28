@@ -590,7 +590,6 @@ export function stepCompanionTick(
             };
           }
           if (branchRoll < 0.85) {
-            // Stops to fidget nervously: wringing hands or biting nails.
             return {
               ...state,
               x: arrivalX,
@@ -772,12 +771,16 @@ export interface GuestState {
  * Top-left of the guest's sprite box (same size as Mini's) when she sits on
  * the right-hand chair. Matches where the table scene draws her.
  */
-export function computeGuestSeat(viewport: CompanionViewport): { readonly x: number; readonly y: number } {
+export function computeGuestSeat(
+  viewport: CompanionViewport
+): { readonly x: number; readonly y: number } {
   const { tableLeft, tableWidth } = computeTableLayout(viewport);
   return { x: tableLeft + tableWidth - 72 * MINI_SPRITE_SCALE, y: computeFloorY(viewport) };
 }
 
-export function createSeatedGuest(viewport: CompanionViewport): GuestState {
+export function createSeatedGuest(
+  viewport: CompanionViewport
+): GuestState {
   return { ...computeGuestSeat(viewport), facing: 'left', phase: { kind: 'seated' } };
 }
 
@@ -828,7 +831,11 @@ export function releaseGuest(state: GuestState, viewport: CompanionViewport): Gu
   return { ...state, x: clamped.x, y: floorY, phase: { kind: 'landed', remainingMs: 360 } };
 }
 
-export function stepGuestTick(state: GuestState, dtMs: number, viewport: CompanionViewport): GuestState {
+export function stepGuestTick(
+  state: GuestState,
+  dtMs: number,
+  viewport: CompanionViewport
+): GuestState {
   const clampedDtMs = Math.max(0, Math.min(64, dtMs));
   const dtSec = clampedDtMs / 1000;
   const floorY = computeFloorY(viewport);
@@ -836,7 +843,9 @@ export function stepGuestTick(state: GuestState, dtMs: number, viewport: Compani
 
   switch (state.phase.kind) {
     case 'seated':
-      return state.x === seat.x && state.y === seat.y ? state : { ...state, ...seat };
+      return state.x === seat.x && state.y === seat.y && state.facing === 'left'
+        ? state
+        : { ...state, ...seat, facing: 'left' };
     case 'held':
       return state;
     case 'falling': {

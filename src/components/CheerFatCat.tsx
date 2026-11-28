@@ -23,8 +23,43 @@ const FADE_OUT_MS = 500;
 const FADE_IN_MS = 750;
 
 /** The cat cycles through these cute actions; each lasts ACTION_MS. */
-type CatAction = 'cheer' | 'wink' | 'big-jump' | 'star-eyes' | 'pom-shake';
-const CAT_ACTIONS: readonly CatAction[] = ['cheer', 'wink', 'big-jump', 'star-eyes', 'pom-shake'];
+export type CatAction = 'cheer' | 'wink' | 'big-jump' | 'star-eyes' | 'pom-shake';
+export const CAT_ACTIONS: readonly CatAction[] = ['cheer', 'wink', 'big-jump', 'star-eyes', 'pom-shake'];
+
+export type StoryCatAction = CatAction;
+export type StoryCatMode = CatMode;
+
+export interface MochiCatSvgProps {
+  readonly action?: CatAction;
+  readonly beat?: boolean;
+  readonly mode?: CatMode;
+  readonly className?: string;
+  readonly ariaLabel?: string;
+  /** Extra SVG drawn on the cat's head (e.g. a hat) that moves with its body. */
+  readonly headwear?: React.ReactNode;
+}
+
+export function MochiCatSvg({
+  action = 'cheer',
+  beat = false,
+  mode = 'cheer',
+  className = 'w-full h-full overflow-visible',
+  ariaLabel,
+  headwear,
+}: MochiCatSvgProps) {
+  return (
+    <svg
+      viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+      role={ariaLabel ? 'img' : undefined}
+      aria-label={ariaLabel}
+      aria-hidden={ariaLabel ? undefined : true}
+      className={className}
+    >
+      <ellipse cx="160" cy="264" rx="92" ry="10" fill="rgba(0,0,0,0.38)" className="animate-cat-shadow" />
+      <CatFigure action={action} beat={beat} mode={mode} headwear={headwear} />
+    </svg>
+  );
+}
 
 /** Easter egg: the cat crash-lands behind the dinner table, eats, then fades back. */
 type EasterEggPhase = 'idle' | 'leaping' | 'eating' | 'returning';
@@ -233,7 +268,7 @@ export function CheerFatCat({ restaurantName }: CheerFatCatProps) {
   return (
     <div
       id="cute-cat-section"
-      className="flex flex-col items-center justify-between gap-3 rounded-3xl bg-gradient-to-b from-[var(--cat-from)] via-[var(--cat-via)] to-[var(--cat-to)] border-2 border-amber-400/45 p-4 sm:p-7 text-center relative overflow-hidden shadow-[0_0_50px_rgba(251,191,36,0.15)]"
+      className="scroll-mt-20 md:scroll-mt-0 flex flex-col items-center justify-between gap-3 rounded-3xl bg-gradient-to-b from-[var(--cat-from)] via-[var(--cat-via)] to-[var(--cat-to)] border-2 border-amber-400/45 p-4 sm:p-7 text-center relative overflow-hidden shadow-[0_0_50px_rgba(251,191,36,0.15)]"
     >
       {/* Speech bubble */}
       <div
@@ -414,16 +449,18 @@ const EYE_INK = '#3b1f1a';
 const BODY_PATH =
   'M160 64 C212 64 236 94 236 130 C236 152 260 172 260 202 C260 236 220 248 160 248 C100 248 60 236 60 202 C60 172 84 152 84 130 C84 94 108 64 160 64 Z';
 
-type CatMode = 'cheer' | 'leap' | 'eat';
+export type CatMode = 'cheer' | 'leap' | 'eat';
 
 function CatFigure({
   action,
   beat,
   mode,
+  headwear,
 }: {
   readonly action: CatAction;
   readonly beat: boolean;
   readonly mode: CatMode;
+  readonly headwear?: React.ReactNode;
 }) {
   const clipId = `mochi-cat-body-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
   const bodyClass =
@@ -559,6 +596,8 @@ function CatFigure({
       <g className={mode === 'cheer' ? 'animate-cat-foot-right' : undefined}>
         <Paw cx={198} />
       </g>
+
+      {headwear}
     </g>
   );
 }

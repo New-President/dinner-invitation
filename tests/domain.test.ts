@@ -26,6 +26,11 @@ import {
 } from '../src/lib/calendar';
 import { GET as getCalendarIcs } from '../src/app/api/calendar/route';
 import {
+  STORYBOARD_SCENES,
+  stepStorySceneIndex,
+  resolveStoryDirection,
+} from '../src/lib/storyboard';
+import {
   KEYBOARD_STEP_PX,
   MINI_HEIGHT,
   MINI_WIDTH,
@@ -743,4 +748,50 @@ describe('Mini companion state machine', () => {
     assert.equal(releaseGuest(nudged, mobile).phase.kind, 'falling');
   });
 });
+
+describe('Ending storyboard scene registry & navigation', () => {
+  it('defines unique scenes with dinner-confirmed as Scene 01 and after-dinner-stroll as Scene 02', () => {
+    assert.ok(STORYBOARD_SCENES.length >= 2);
+    const scene1 = STORYBOARD_SCENES[0];
+    const scene2 = STORYBOARD_SCENES[1];
+
+    assert.equal(scene1.id, 'dinner-confirmed');
+    assert.equal(scene1.chapter, 'Scene 01');
+    assert.equal(scene1.stage.mode, 'dinner-table');
+
+    assert.equal(scene2.id, 'after-dinner-stroll');
+    assert.equal(scene2.chapter, 'Scene 02');
+    assert.equal(scene2.stage.mode, 'hidden');
+
+    const ids = STORYBOARD_SCENES.map((s) => s.id);
+    const chapters = STORYBOARD_SCENES.map((s) => s.chapter);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(new Set(chapters).size, chapters.length);
+  });
+
+  it('steps scene indices with clean modular wrapping and handles non-positive totals safely', () => {
+    assert.equal(stepStorySceneIndex(1, 1, 2), 0);
+    assert.equal(stepStorySceneIndex(0, -1, 2), 1);
+
+    assert.equal(stepStorySceneIndex(0, 1, 3), 1);
+    assert.equal(stepStorySceneIndex(1, 1, 3), 2);
+    assert.equal(stepStorySceneIndex(2, 1, 3), 0);
+
+    assert.equal(stepStorySceneIndex(0, -1, 3), 2);
+    assert.equal(stepStorySceneIndex(2, -1, 3), 1);
+    assert.equal(stepStorySceneIndex(1, -1, 3), 0);
+
+    assert.equal(stepStorySceneIndex(0, 1, 0), 0);
+    assert.equal(stepStorySceneIndex(2, -1, -1), 0);
+  });
+
+  it('resolves story navigation direction correctly', () => {
+    assert.equal(resolveStoryDirection(0, 1), 'forward');
+    assert.equal(resolveStoryDirection(1, 2), 'forward');
+    assert.equal(resolveStoryDirection(1, 1), 'forward');
+    assert.equal(resolveStoryDirection(2, 1), 'backward');
+    assert.equal(resolveStoryDirection(1, 0), 'backward');
+  });
+});
+
 

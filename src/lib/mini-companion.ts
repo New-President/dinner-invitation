@@ -16,6 +16,7 @@ export const CAT_SNACK_EVENT = 'cheer-cat:snack';
 export const DINNER_TABLE_ATTR = 'data-dinner-table';
 /** Bottom space pages reserve so content never sits underneath the companion stage. */
 export const MINI_STAGE_CLEARANCE_PX = MINI_HEIGHT + FLOOR_BOTTOM_OFFSET + 8;
+export const DINNER_STAGE_CLEARANCE_PX = 188;
 
 export type WizardStepKind = 'region' | 'restaurant' | 'comment' | 'thank-you';
 export type FacingDirection = 'left' | 'right';

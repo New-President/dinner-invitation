@@ -268,11 +268,11 @@ export function CheerFatCat({ restaurantName }: CheerFatCatProps) {
   return (
     <div
       id="cute-cat-section"
-      className="scroll-mt-20 md:scroll-mt-0 flex flex-col items-center justify-between gap-3 rounded-3xl bg-gradient-to-b from-[var(--cat-from)] via-[var(--cat-via)] to-[var(--cat-to)] border-2 border-amber-400/45 p-4 sm:p-7 text-center relative overflow-hidden shadow-[0_0_50px_rgba(251,191,36,0.15)]"
+      className="scroll-mt-20 md:scroll-mt-0 flex flex-col items-center justify-between gap-2 sm:gap-3 rounded-3xl bg-gradient-to-b from-[var(--cat-from)] via-[var(--cat-via)] to-[var(--cat-to)] border-2 border-amber-400/45 p-3.5 sm:p-7 text-center relative overflow-hidden shadow-[0_0_50px_rgba(251,191,36,0.15)]"
     >
       {/* Speech bubble */}
       <div
-        className="relative z-10 bg-white text-[#231728] rounded-3xl px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-base font-extrabold shadow-xl border-2 border-amber-400 max-w-md min-h-[3.25rem] flex items-center justify-center transition-transform duration-300"
+        className="relative z-10 bg-white text-[#231728] rounded-3xl px-3.5 sm:px-5 py-2 sm:py-3 text-xs sm:text-base font-extrabold shadow-xl border-2 border-amber-400 max-w-md min-h-[2.75rem] sm:min-h-[3.25rem] flex items-center justify-center transition-transform duration-300"
         style={{ transform: beat ? 'translateY(-5px) scale(1.03)' : 'translateY(0) scale(1)' }}
       >
         <span>{message}</span>
@@ -293,7 +293,7 @@ export function CheerFatCat({ restaurantName }: CheerFatCatProps) {
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           role="img"
           aria-label="A squishy mochi calico cat in a FIGHT! headband bouncing and waving pom-poms to cheer for your exam"
-          className="w-full max-w-[440px] h-[250px] sm:h-[340px] mx-auto"
+          className="w-full max-w-[440px] h-[176px] sm:h-[320px] mx-auto"
         >
           <defs>
             <radialGradient id="mochi-cat-glow" cx="50%" cy="50%" r="50%">
@@ -414,7 +414,10 @@ export function CheerFatCat({ restaurantName }: CheerFatCatProps) {
         )}
 
       {/* Bottom exam cheer copy */}
-      <div className="space-y-2 max-w-md mx-auto">
+      <p className="sm:hidden text-xs font-extrabold text-amber-200">
+        🐾 Exam Cheer Squad · All the best for your paper! 🌟
+      </p>
+      <div className="hidden sm:block space-y-2 max-w-md mx-auto">
         <span className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 px-3 sm:px-4 py-1 text-[11px] sm:text-sm font-extrabold uppercase tracking-wider text-amber-200">
           🐾 Exam Cheer Squad · Jiayou! 💪
         </span>

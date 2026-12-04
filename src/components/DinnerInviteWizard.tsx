@@ -151,7 +151,6 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
   const [commentError, setCommentError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [showCutePopup, setShowCutePopup] = useState<boolean>(true);
   const [storySceneIndex, setStorySceneIndex] = useState<number>(0);
 
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -169,30 +168,7 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
   useEffect(() => {
     if (wizardState.kind !== 'thank-you') return;
     setStorySceneIndex(0);
-    setShowCutePopup(true);
   }, [wizardState.kind]);
-
-  useEffect(() => {
-    if (wizardState.kind !== 'thank-you' || storySceneIndex !== 0) return;
-
-    const catEl = document.getElementById('cute-cat-section');
-    let observer: IntersectionObserver | null = null;
-    if (catEl && typeof IntersectionObserver !== 'undefined') {
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (entries[0]?.isIntersecting) {
-            setShowCutePopup(false);
-          }
-        },
-        { threshold: 0.25 }
-      );
-      observer.observe(catEl);
-    }
-
-    return () => {
-      observer?.disconnect();
-    };
-  }, [wizardState.kind, storySceneIndex]);
 
   const resolveRestaurantForRegion = (region: RegionId): Restaurant => {
     const list = regionList(region);
@@ -691,8 +667,6 @@ export function DinnerInviteWizard({ restaurants }: DinnerInviteWizardProps) {
                 sceneIndex={storySceneIndex}
                 onSelectScene={setStorySceneIndex}
                 headingRef={stepHeadingRef}
-                showCutePopup={showCutePopup}
-                onDismissCutePopup={() => setShowCutePopup(false)}
               />
             );
           }

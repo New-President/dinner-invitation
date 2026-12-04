@@ -701,10 +701,11 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
   const bubbleAlign: BubbleAlign =
     zone === 'left side' ? 'left' : zone === 'right side' ? 'right' : 'center';
 
+  const isCompactViewport = viewport.width < COMPACT_MAX_WIDTH;
   // On phones the region map and cards sit right above Mini, so his bubble goes
   // beside him (on the roomier side) instead of on top of them.
   let miniBubbleSide: BubbleSide | undefined;
-  if (viewport.width < COMPACT_MAX_WIDTH && state.step !== 'thank-you') {
+  if (isCompactViewport && state.step !== 'thank-you') {
     const rightRoom = viewport.width - (state.x + MINI_WIDTH - SIDE_BUBBLE_OVERLAP) - 8;
     const leftRoom = state.x + SIDE_BUBBLE_OVERLAP - 8;
     miniBubbleSide = {
@@ -760,6 +761,7 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
                     : 'center'
               }
               tailOffset={MINI_WIDTH / 2}
+              compact={isCompactViewport}
             />
           )}
           {showGuestSpriteInButton && (
@@ -821,6 +823,7 @@ export function MiniCompanion({ step, guestName }: MiniCompanionProps) {
             align={bubbleAlign}
             tailOffset={MINI_WIDTH / 2}
             side={miniBubbleSide}
+            compact={isCompactViewport && state.step === 'thank-you'}
           />
         )}
         <span
@@ -881,6 +884,7 @@ function ChatBubble({
   tailOffset,
   bottom,
   side,
+  compact = false,
 }: {
   readonly name: string;
   readonly text: string;
@@ -891,6 +895,7 @@ function ChatBubble({
   /** Explicit bottom offset (px); defaults to sitting just above the parent. */
   readonly bottom?: number;
   readonly side?: BubbleSide;
+  readonly compact?: boolean;
 }) {
   const horizontal = side
     ? ''
@@ -899,7 +904,7 @@ function ChatBubble({
       : align === 'right'
         ? 'right-0'
         : 'left-1/2 -translate-x-1/2';
-  const placement = side ? '' : bottom === undefined ? 'bottom-full mb-3' : '';
+  const placement = side ? '' : bottom === undefined ? (compact ? 'bottom-full mb-1.5' : 'bottom-full mb-3') : '';
   const outerStyle: React.CSSProperties | undefined = side
     ? { top: 0, maxWidth: side.maxWidth, [side.dir === 'right' ? 'left' : 'right']: side.inset }
     : bottom === undefined
@@ -921,18 +926,27 @@ function ChatBubble({
   return (
     <span
       aria-hidden="true"
-      className={`mini-bubble pointer-events-none absolute ${placement} ${horizontal} block w-max max-w-[220px] text-left`}
+      className={`mini-bubble pointer-events-none absolute ${placement} ${horizontal} block w-max ${
+        compact ? 'max-w-[172px]' : 'max-w-[220px]'
+      } text-left`}
       style={outerStyle}
     >
       <span
-        className="relative block rounded-2xl border-2 bg-white px-3 pb-2 pt-1.5"
+        className={`relative block rounded-2xl border-2 bg-white ${compact ? 'px-2.5 pb-1.5 pt-1' : 'px-3 pb-2 pt-1.5'}`}
         style={{ borderColor: accent, boxShadow: `0 8px 22px ${accent}55, 0 2px 0 ${accent}` }}
       >
-        <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider" style={{ color: accent }}>
+        <span
+          className={`flex items-center gap-1.5 ${compact ? 'text-[9.5px]' : 'text-[10px]'} font-black uppercase tracking-wider`}
+          style={{ color: accent }}
+        >
           <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: accent }} />
           <span className="truncate">{name}</span>
         </span>
-        <span className="mt-0.5 block whitespace-normal text-[12.5px] font-bold leading-snug text-[#231728]">
+        <span
+          className={`mt-0.5 block whitespace-normal ${
+            compact ? 'text-[11.5px] leading-tight' : 'text-[12.5px] leading-snug'
+          } font-bold text-[#231728]`}
+        >
           {text}
         </span>
         <span
@@ -1837,6 +1851,8 @@ function BistroTableScene({
   const tableMid = (t0 + t1) / 2;
   const bottom = viewport.height - computeFloorSurface(viewport);
 
+  const isCompact = viewport.width < COMPACT_MAX_WIDTH;
+
   return (
     <div
       {...{ [DINNER_TABLE_ATTR]: '' }}
@@ -1851,7 +1867,8 @@ function BistroTableScene({
           accent="#f472b6"
           align="right"
           tailOffset={36 * MINI_SPRITE_SCALE}
-          bottom={(SCENE_HEIGHT - 14) * MINI_SPRITE_SCALE}
+          bottom={(SCENE_HEIGHT - (isCompact ? 17 : 14)) * MINI_SPRITE_SCALE}
+          compact={isCompact}
         />
       )}
       <svg

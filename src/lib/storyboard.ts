@@ -10,6 +10,7 @@ export interface StoryStageConfig {
 export interface StorySceneMeta {
   readonly id: StorySceneId;
   readonly chapter: string;
+  readonly shortLabel: string;
   readonly title: string;
   readonly subtitle: string;
   readonly badge: string;
@@ -28,8 +29,8 @@ export interface StorySceneContext {
 }
 
 export const STORYBOARD_SCENES: readonly StorySceneMeta[] = [
-  { id: 'dinner-confirmed', chapter: 'Scene 01', title: 'Dinner Is Set!', subtitle: 'Confirmed spot & exam cheer', badge: '🍽️', stage: { sceneId: 'dinner-confirmed', mode: 'dinner-table' } },
-  { id: 'after-dinner-stroll', chapter: 'Scene 02', title: 'WIP', subtitle: 'Coming soon', badge: '🚧', stage: { sceneId: 'after-dinner-stroll', mode: 'hidden' } },
+  { id: 'dinner-confirmed', chapter: 'Scene 01', shortLabel: 'Dinner Set', title: 'Dinner Is Set!', subtitle: 'Confirmed spot & exam cheer', badge: '🍽️', stage: { sceneId: 'dinner-confirmed', mode: 'dinner-table' } },
+  { id: 'after-dinner-stroll', chapter: 'Scene 02', shortLabel: 'WIP', title: 'WIP', subtitle: 'Coming soon', badge: '🚧', stage: { sceneId: 'after-dinner-stroll', mode: 'hidden' } },
 ];
 
 export function stepStorySceneIndex(current: number, delta: -1 | 1, total: number): number {

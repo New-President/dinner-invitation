@@ -31,6 +31,7 @@ import {
   resolveStoryDirection,
 } from '../src/lib/storyboard';
 import {
+  DINNER_STAGE_CLEARANCE_PX,
   KEYBOARD_STEP_PX,
   MINI_HEIGHT,
   MINI_WIDTH,
@@ -767,6 +768,12 @@ describe('Ending storyboard scene registry & navigation', () => {
     const chapters = STORYBOARD_SCENES.map((s) => s.chapter);
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(new Set(chapters).size, chapters.length);
+
+    for (const scene of STORYBOARD_SCENES) {
+      assert.ok(scene.shortLabel.trim().length > 0 && scene.shortLabel.length <= 14);
+    }
+    assert.ok(DINNER_STAGE_CLEARANCE_PX > MINI_HEIGHT);
+    assert.ok(DINNER_STAGE_CLEARANCE_PX >= 180);
   });
 
   it('steps scene indices with clean modular wrapping and handles non-positive totals safely', () => {
